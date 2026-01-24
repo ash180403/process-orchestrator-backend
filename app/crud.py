@@ -2,6 +2,7 @@ from sqlalchemy.orm import Session
 from .models.process import Process
 from . import schemas
 from .models.process_log import ProcessLog
+from uuid import UUID
 
 def get_processes(db: Session):
     return db.query(Process).all()
