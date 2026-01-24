@@ -28,5 +28,6 @@ def start_monitor_process():
 
 
 @app.on_event("startup")
-def startup_event():
-    start_monitor_process()
+def start_monitor():
+    t = threading.Thread(target=monitor_loop, daemon=True)
+    t.start()
