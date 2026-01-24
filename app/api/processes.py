@@ -63,3 +63,14 @@ def reset_process(
 def delete_all_processes(db: Session = Depends(get_db)):
     crud.delete_all_processes(db)
     return {"status": "all processes deleted"}
+@router.delete("/{process_id}")
+def delete_process(
+    process_id: UUID,
+    db: Session = Depends(get_db),
+):
+    try:
+        crud.delete_process(db, process_id)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+    return {"status": "process deleted"}

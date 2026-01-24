@@ -76,3 +76,16 @@ def reset_process(db: Session, process_id):
 
     db.commit()
     return proc
+
+def delete_process(db: Session, process_id: UUID):
+    process = (
+        db.query(Process)
+        .filter(Process.id == process_id)
+        .first()
+    )
+
+    if not process:
+        raise ValueError("Process not found")
+
+    db.delete(process)
+    db.commit()
