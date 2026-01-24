@@ -52,23 +52,45 @@ def monitor_loop():
     # recovery on backend startup
     recover_running_processes()
 
-def monitor_loop():
     while True:
-        db = SessionLocal()
+        db: Session = SessionLocal()
+
         try:
-            processes = db.query(Process).filter(Process.status == "running").all()
+            processes = db.query(ProcessModel).all()
 
-            for p in processes:
-                p.pnl_abs += 1
-                p.pnl_pct += 1
-                p.pnl_min_abs = min(p.pnl_min_abs, p.pnl_abs)
-                p.pnl_max_abs = max(p.pnl_max_abs, p.pnl_abs)
+            for proc in processes:
+                pid = str(proc.id)
+                worker = process_registry.get(pid)
+                is_alive = worker.is_alive() if worker else False
 
-                if p.pnl_abs >= p.target:
-                    p.status = "completed"
+                # restart logic
+                if proc.status == "running" and not is_alive:
+                    if proc.same_error_count >= MAX_ERROR_RETRIES:
+                        proc.status = "failed"
+
+                        log_process_event(
+                            db,
+                            proc.id,
+                            "ERROR",
+                            "failed",
+                            "Max retry limit reached",
+                        )
+
+                        process_registry.pop(pid, None)
+                        continue
+
+                    if proc.autorun:
+                        if proc.next_retry_at and datetime.utcnow() < proc.next_retry_at:
+                            continue
+                        start_worker(proc.id)
+
+                # cleanup logic
+                if proc.status in ("stopped", "completed", "failed") and is_alive:
+                    worker.terminate()
+                    process_registry.pop(pid, None)
 
             db.commit()
         finally:
             db.close()
 
-        time.sleep(2)
+        time.sleep(POLL_INTERVAL_SECONDS)
